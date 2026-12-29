@@ -9,10 +9,11 @@ import org.http4s.circe.*
 import scala.concurrent.duration.*
 
 case class HNAPI(client: Client[IO], endpoint: Uri) {
-  given eventJson: EntityDecoder[IO, Item] = jsonOf
+  // the API responds with a literal `null` (and HTTP 200) for ids which do not exist
+  given eventJson: EntityDecoder[IO, Option[Item]] = jsonOf
 
-  def item(id: Int): IO[Item] =
-    client.expect[Item](endpoint.addPath(s"/item/$id.json"))
+  def item(id: Int): IO[Option[Item]] =
+    client.expect[Option[Item]](endpoint.addPath(s"/item/$id.json"))
 
   def maxitem(): IO[Int] =
     client

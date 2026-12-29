@@ -21,8 +21,7 @@ case class ArgsParser(arguments: List[String]) extends ScallopConf(arguments) wi
   val to = opt[Int](
     name = "to",
     required = false,
-    default = Some(42000000),
-    descr = "A numeric id to scrape till, (optional, default=42000000)"
+    descr = "A numeric id to scrape till, exclusive (optional, default=current max item id + 1)"
   )
   val batch = opt[Int](
     name = "batch-size",
@@ -49,16 +48,15 @@ case class ArgsParser(arguments: List[String]) extends ScallopConf(arguments) wi
 }
 
 object ArgsParser {
-  case class Args(workers: Int, dir: String, from: Int, to: Int, batch: Int)
+  case class Args(workers: Int, dir: String, from: Int, to: Option[Int], batch: Int)
   def parse(args: List[String]): IO[Args] = for {
     parser  <- IO(ArgsParser(args))
     _       <- IO(parser.verify())
     workers <- IO.fromOption(parser.workers.toOption)(new Exception("cannot parse workers"))
     dir     <- IO.fromOption(parser.dir.toOption)(new Exception("cannot parse dir"))
     from    <- IO.fromOption(parser.from.toOption)(new Exception("cannot parse from"))
-    to      <- IO.fromOption(parser.to.toOption)(new Exception("cannot parse to"))
     batch   <- IO.fromOption(parser.batch.toOption)(new Exception("cannot parse batch-size"))
   } yield {
-    Args(workers, dir, from, to, batch)
+    Args(workers, dir, from, parser.to.toOption, batch)
   }
 }
