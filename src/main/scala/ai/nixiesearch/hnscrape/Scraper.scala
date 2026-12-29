@@ -2,7 +2,6 @@ package ai.nixiesearch.hnscrape
 
 import ai.nixiesearch.hnscrape.ArgsParser.Args
 import cats.effect.IO
-import fs2.Stream
 
 import java.nio.file.Paths
 
@@ -16,12 +15,14 @@ object Scraper extends Logging {
       .stream()
       .chunkN(64)
       .unchunks
-      .through(PrintProgress.tap("items"))
       .parEvalMapUnordered(args.workers)(id =>
-        // a failed request goes back to the queue, a missing item (None) is skipped
-        api.item(id).handleErrorWith(e => queue.offer(id).map(_ => None))
+        // the outer None is a failed request: the id goes back to the queue, and is not done yet
+        api.item(id).map(Option.apply).handleErrorWith(e => queue.offer(id).map(_ => None))
       )
-      .flatMap(op => Stream.fromOption(op))
+      .unNone
+      // an id is done when it is either fetched, or known to be missing (the inner None)
+      .through(PrintProgress.tap("items", total = queue.size))
+      .unNone
       .through(RollingJsonSink.write(Paths.get(args.dir), args.batch))
       .compile
       .drain

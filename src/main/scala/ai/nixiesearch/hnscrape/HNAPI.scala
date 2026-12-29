@@ -28,9 +28,18 @@ case class HNAPI(client: Client[IO], endpoint: Uri) {
 object HNAPI extends Logging {
 
   val ENDPOINT = "https://hacker-news.firebaseio.com/v0"
-  def create(): Resource[IO, HNAPI] = for {
+  /** @param connections
+    *   the size of the connection pool: ember allows 100 by default, so more concurrent requests than that would just
+    *   wait for a free connection
+    */
+  def create(connections: Int = 100): Resource[IO, HNAPI] = for {
     endpoint <- Resource.eval(IO.fromEither(Uri.fromString(ENDPOINT)))
-    client   <- EmberClientBuilder.default[IO].withTimeout(1.second).build
+    client <- EmberClientBuilder
+      .default[IO]
+      .withTimeout(1.second)
+      .withMaxTotal(connections)
+      .withMaxPerKey(_ => connections)
+      .build
   } yield {
     HNAPI(client, endpoint)
   }
